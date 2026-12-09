@@ -1,0 +1,24 @@
+{
+  "name": "kallingal-rental-cars-backend",
+  "version": "1.0.0",
+  "description": "Backend API for Kallingal Rental Cars Management System",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node app.js"
+  },
+  "keywords": ["car-rental", "express", "mongodb", "mern"],
+  "author": "Kallingal Rental Cars",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.5",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.10.4",
+    "morgan": "^1.12.1",
+    "multer": "^2.4.0"
+  }
+}
