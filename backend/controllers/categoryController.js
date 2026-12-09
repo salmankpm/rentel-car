@@ -1,7 +1,6 @@
 const Category = require('../models/Category');
 const Car = require('../models/Car');
-const path = require('path');
-const fs = require('fs');
+const { saveUploadedFile, deleteUploadedFile } = require('../utils/fileStorage');
 
 // @desc    Get all categories with car count
 // @route   GET /api/categories
@@ -73,7 +72,7 @@ const createCategory = async (req, res, next) => {
 
     let image = '';
     if (req.file) {
-      image = `/uploads/${req.file.filename}`;
+      image = await saveUploadedFile(req.file);
     }
 
     const category = await Category.create({
@@ -122,16 +121,10 @@ const updateCategory = async (req, res, next) => {
     if (featured !== undefined) category.featured = featured === 'true' || featured === true;
 
     if (req.file) {
-      // Remove old image if exists
-      if (category.image && category.image.startsWith('/uploads/')) {
-        const oldPath = path.join(__dirname, '..', category.image);
-        if (fs.existsSync(oldPath)) {
-          try {
-            fs.unlinkSync(oldPath);
-          } catch (e) {}
-        }
+      if (category.image) {
+        await deleteUploadedFile(category.image);
       }
-      category.image = `/uploads/${req.file.filename}`;
+      category.image = await saveUploadedFile(req.file);
     }
 
     const updatedCategory = await category.save();
@@ -166,13 +159,8 @@ const deleteCategory = async (req, res, next) => {
     }
 
     // Remove image file if stored
-    if (category.image && category.image.startsWith('/uploads/')) {
-      const oldPath = path.join(__dirname, '..', category.image);
-      if (fs.existsSync(oldPath)) {
-        try {
-          fs.unlinkSync(oldPath);
-        } catch (e) {}
-      }
+    if (category.image) {
+      await deleteUploadedFile(category.image);
     }
 
     await Category.findByIdAndDelete(req.params.id);

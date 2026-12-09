@@ -2,8 +2,7 @@ const Car = require('../models/Car');
 const Category = require('../models/Category');
 const Booking = require('../models/Booking');
 const Review = require('../models/Review');
-const path = require('path');
-const fs = require('fs');
+const { saveUploadedFiles, deleteUploadedFile } = require('../utils/fileStorage');
 
 // @desc    Get all cars with dynamic search, filtering, sorting, pagination
 // @route   GET /api/cars
@@ -212,7 +211,7 @@ const createCar = async (req, res, next) => {
     // Handle uploaded images
     let images = [];
     if (req.files && req.files.length > 0) {
-      images = req.files.map((file) => `/uploads/${file.filename}`);
+      images = await saveUploadedFiles(req.files);
     } else if (req.body.images) {
       if (Array.isArray(req.body.images)) {
         images = req.body.images;
@@ -324,7 +323,12 @@ const updateCar = async (req, res, next) => {
 
     let newImages = [];
     if (req.files && req.files.length > 0) {
-      newImages = req.files.map((file) => `/uploads/${file.filename}`);
+      newImages = await saveUploadedFiles(req.files);
+    }
+
+    const removedImages = (car.images || []).filter((img) => !retainedImages.includes(img));
+    if (removedImages.length > 0) {
+      await Promise.all(removedImages.map(deleteUploadedFile));
     }
 
     car.images = [...retainedImages, ...newImages];
@@ -367,16 +371,7 @@ const deleteCar = async (req, res, next) => {
 
     // Clean up uploaded image files
     if (car.images && car.images.length > 0) {
-      car.images.forEach((imgUrl) => {
-        if (imgUrl.startsWith('/uploads/')) {
-          const filePath = path.join(__dirname, '..', imgUrl);
-          if (fs.existsSync(filePath)) {
-            try {
-              fs.unlinkSync(filePath);
-            } catch (e) {}
-          }
-        }
-      });
+      await Promise.all(car.images.map(deleteUploadedFile));
     }
 
     await Car.findByIdAndDelete(req.params.id);

@@ -9,6 +9,7 @@ dotenv.config();
 
 const connectDB = require('./config/db');
 const initAdmin = require('./utils/initAdmin');
+const Upload = require('./models/Upload');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
 // Route imports
@@ -35,11 +36,22 @@ if (process.env.NODE_ENV !== 'production') {
   app.use(morgan('dev'));
 }
 
-// Serve uploaded static files
+// Serve uploaded static files (disk fallback + MongoDB-persisted uploads)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-if (process.env.VERCEL) {
-  app.use('/uploads', express.static(path.join('/tmp', 'uploads')));
-}
+app.get('/uploads/:filename', async (req, res, next) => {
+  try {
+    await ensureDbReady();
+    const file = await Upload.findOne({ filename: req.params.filename });
+    if (!file) {
+      return res.status(404).json({ success: false, message: 'Image not found' });
+    }
+    res.set('Content-Type', file.contentType);
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    return res.send(file.data);
+  } catch (error) {
+    return next(error);
+  }
+});
 
 // Ensure database is connected before handling API requests (serverless-safe)
 let initPromise = null;
