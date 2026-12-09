@@ -8,7 +8,17 @@ const isLoopbackOnlyDns = () => {
   return servers.length === 0 || servers.every((s) => s === '127.0.0.1' || s === '::1');
 };
 
+let cachedPromise = null;
+
 const connectDB = async () => {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
+  if (cachedPromise) {
+    return cachedPromise;
+  }
+
   const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/kallingal_rentel_cars';
 
   if (mongoUri.startsWith('mongodb+srv://') && isLoopbackOnlyDns()) {
@@ -18,25 +28,37 @@ const connectDB = async () => {
   const attemptConnect = async () => {
     const conn = await mongoose.connect(mongoUri);
     console.log(`MongoDB Connected: ${conn.connection.host}`);
+    return conn;
   };
 
-  try {
-    await attemptConnect();
-  } catch (error) {
-    if (mongoUri.startsWith('mongodb+srv://') && /querySrv|ECONNREFUSED|ENOTFOUND/i.test(error.message)) {
-      try {
-        dns.setServers(PUBLIC_DNS_SERVERS);
-        await attemptConnect();
-        return;
-      } catch (retryError) {
-        console.error(`MongoDB Connection Error: ${retryError.message}`);
+  cachedPromise = (async () => {
+    try {
+      return await attemptConnect();
+    } catch (error) {
+      if (mongoUri.startsWith('mongodb+srv://') && /querySrv|ECONNREFUSED|ENOTFOUND/i.test(error.message)) {
+        try {
+          dns.setServers(PUBLIC_DNS_SERVERS);
+          return await attemptConnect();
+        } catch (retryError) {
+          cachedPromise = null;
+          console.error(`MongoDB Connection Error: ${retryError.message}`);
+          if (!process.env.VERCEL) {
+            process.exit(1);
+          }
+          throw retryError;
+        }
+      }
+
+      cachedPromise = null;
+      console.error(`MongoDB Connection Error: ${error.message}`);
+      if (!process.env.VERCEL) {
         process.exit(1);
       }
+      throw error;
     }
+  })();
 
-    console.error(`MongoDB Connection Error: ${error.message}`);
-    process.exit(1);
-  }
+  return cachedPromise;
 };
 
 module.exports = connectDB;

@@ -1,6 +1,9 @@
 import axios from 'axios';
 
-const rawServerUrl = import.meta.env.VITE_SERVER_URL || 'http://localhost:5000';
+const defaultServerUrl = import.meta.env.PROD
+  ? 'https://rentel-backend.vercel.app'
+  : 'http://localhost:5000';
+const rawServerUrl = import.meta.env.VITE_SERVER_URL || defaultServerUrl;
 export const SERVER_URL = rawServerUrl.replace(/\/+$/, '');
 export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ||

@@ -25,7 +25,7 @@ const app = express();
 
 // Middleware
 app.use(cors({
-  origin: '*',
+  origin: true,
   credentials: true,
 }));
 app.use(express.json());
@@ -37,6 +37,41 @@ if (process.env.NODE_ENV !== 'production') {
 
 // Serve uploaded static files
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+if (process.env.VERCEL) {
+  app.use('/uploads', express.static(path.join('/tmp', 'uploads')));
+}
+
+// Ensure database is connected before handling API requests (serverless-safe)
+let initPromise = null;
+const ensureDbReady = async () => {
+  if (!initPromise) {
+    initPromise = (async () => {
+      await connectDB();
+      await initAdmin();
+    })().catch((err) => {
+      initPromise = null;
+      throw err;
+    });
+  }
+  return initPromise;
+};
+
+app.use('/api', async (req, res, next) => {
+  if (req.path === '/health') {
+    return next();
+  }
+  try {
+    await ensureDbReady();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Root route
+app.get('/', (req, res) => {
+  res.json({ status: 'OK', message: 'Kallingal Rental Cars Backend API' });
+});
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -59,21 +94,18 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-// Connect to Database & Launch Server
-const startServer = async () => {
-  try {
-    await connectDB();
-    await initAdmin();
-
-    app.listen(PORT, () => {
-      console.log(`🚀 Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+// Launch HTTP server only when running directly (not in Vercel serverless)
+if (!process.env.VERCEL) {
+  ensureDbReady()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`🚀 Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error('Failed to start server:', error.message);
+      process.exit(1);
     });
-  } catch (error) {
-    console.error('Failed to start server:', error.message);
-    process.exit(1);
-  }
-};
-
-startServer();
+}
 
 module.exports = app;
