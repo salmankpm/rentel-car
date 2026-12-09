@@ -1,14 +1,27 @@
 import axios from 'axios';
 
-const defaultServerUrl = import.meta.env.PROD
-  ? 'https://rentel-backend.vercel.app'
-  : 'http://localhost:5000';
-const rawServerUrl = import.meta.env.VITE_SERVER_URL || defaultServerUrl;
+const PROD_SERVER_URL = 'https://rentel-backend.vercel.app';
+const DEV_SERVER_URL = 'http://localhost:5000';
+
+const isBrowserNonLocal =
+  typeof window !== 'undefined' &&
+  !['localhost', '127.0.0.1'].includes(window.location.hostname);
+const isLocalUrl = (url) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(url || '');
+
+const defaultServerUrl = import.meta.env.PROD || isBrowserNonLocal ? PROD_SERVER_URL : DEV_SERVER_URL;
+const envServerUrl = import.meta.env.VITE_SERVER_URL;
+const rawServerUrl =
+  envServerUrl && !(isBrowserNonLocal && isLocalUrl(envServerUrl))
+    ? envServerUrl
+    : defaultServerUrl;
+
 export const SERVER_URL = rawServerUrl.replace(/\/+$/, '');
+
+const envApiUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL;
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_API_URL ||
-  `${SERVER_URL}/api`
+  envApiUrl && !(isBrowserNonLocal && isLocalUrl(envApiUrl))
+    ? envApiUrl
+    : `${SERVER_URL}/api`
 ).replace(/\/+$/, '');
 
 const api = axios.create({
